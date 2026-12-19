@@ -364,10 +364,10 @@ function makeQuestion(mode, ch, letters) {
       const opts = shuffle([ch, ...distract]);
       return {
         id: ch, mode, prompt: big(ch), q: 'Vilket ljud hör till bokstaven? Lyssna och välj.',
-        opts: opts.map((o, n) => ({ v: o, label: `<span class="opt-n">${n + 1}</span><span class="opt-spk">🔊</span>`, reveal: `<span class="opt-n">${n + 1}</span><span class="th opt-ch">${o}</span>`, play: () => say(o + 'อ'), audio: true })),
+        opts: opts.map((o, n) => ({ v: o, label: `<span class="opt-n">${n + 1}</span><span class="opt-spk">🔊</span>`, reveal: `<span class="opt-n">${n + 1}</span><span class="th opt-ch">${o}</span><span class="th opt-name">${byChar[o].name}</span>`, play: () => sayLetter(o), audio: true })),
         answer: ch,
         explain: `<span class="th">${c.ch}อ ${c.name}</span> · ${pill(c.cls)}<br><span class="muted">Rätt svar: nummer ${opts.indexOf(ch) + 1}. Tryck på knapparna för att höra ljuden igen.</span>`,
-        after: () => say(ch + 'อ'),
+        after: () => sayLetter(ch),
       };
     }
     case 'class': {
