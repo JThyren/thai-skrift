@@ -1,6 +1,6 @@
 import {
   CONSONANTS, byChar, ROWS, EXTRA_ROWS, COLS, CLASS_INFO, LESSONS, LESSON_LETTERS,
-  SKT_VOWELS, VOWEL_PAIRS, VOWEL_SPECIAL, VOWELS_FLAT, spokenName, rowInfo,
+  VOWEL_PAIRS, VOWEL_SPECIAL, VOWELS_FLAT, spokenName, rowInfo,
 } from './data.js';
 import { store } from './store.js';
 import { speak, hasSpeech } from './speech.js';
@@ -35,31 +35,29 @@ const pill = (cls) => `<span class="pill ${cls}">${CLASS_INFO[cls].short}</span>
 const finalLabel = (f) => (f ? `-${f}` : '–');
 
 // ---------- Kartan ----------
-function tile(c, { mode = 'class', deva = true, rom = true } = {}) {
-  const colored = mode !== 'skt';
-  const sub = mode === 'final'
-    ? `<span class="tile-sub">${finalLabel(c.fin)}</span>`
-    : deva && c.skt ? `<span class="tile-sub deva">${c.skt}</span>` : (deva ? '<span class="tile-sub muted">+</span>' : '');
+function tile(c, { mode = 'class', rom = true } = {}) {
+  const colored = mode !== 'plain';
+  const sub = mode === 'final' ? `<span class="tile-sub">${finalLabel(c.fin)}</span>` : '';
   const r = rom && mode !== 'final' ? `<span class="tile-rom">${c.init}</span>` : '';
   return `<button class="tile ${colored ? 'cls-' + c.cls : ''} ${c.kind}" data-ch="${c.ch}" aria-label="${c.ch}">
     <span class="tile-ch">${c.ch}</span>${sub}${r}</button>`;
 }
 
-function gridHTML({ rows, mode = 'class', showAdded = false, showObsolete = false, deva = true, rom = true }) {
-  const keep = (c) => c.kind === 'skt' || (showAdded && c.kind === 'added') || (showObsolete && c.kind === 'obsolete');
+function gridHTML({ rows, mode = 'class', showAdded = false, showObsolete = false, rom = true }) {
+  const keep = (c) => c.kind === 'base' || (showAdded && c.kind === 'added') || (showObsolete && c.kind === 'obsolete');
   const main = rows.filter((r) => ROWS.some((x) => x.id === r));
   const extra = rows.filter((r) => EXTRA_ROWS.some((x) => x.id === r));
   let html = '';
   if (main.length) {
     html += `<div class="grid-wrap"><table class="grid"><thead><tr><th></th>${COLS.map(
-      (k) => `<th><div class="col-n">${k.n}</div>${mode !== 'skt' ? `<div class="col-cls ${k.cls}">${CLASS_INFO[k.cls].short}</div>` : `<div class="col-desc">${['oasp.', 'asp.', 'tonande', 'ton. asp.', 'nasal'][k.n - 1]}</div>`}</th>`
+      (k) => `<th><div class="col-n">${k.n}</div>${mode !== 'plain' ? `<div class="col-cls ${k.cls}">${CLASS_INFO[k.cls].short}</div>` : `<div class="col-desc">${['oasp.', 'asp.', 'tonande', 'ton. asp.', 'nasal'][k.n - 1]}</div>`}</th>`
     ).join('')}</tr></thead><tbody>`;
     for (const rid of main) {
       const r = rowInfo(rid);
       html += `<tr><th class="row-h"><div>${r.sv}</div>${mode === 'final' ? `<div class="row-final">${r.final}</div>` : ''}</th>`;
       for (const k of COLS) {
         const cs = CONSONANTS.filter((c) => c.row === rid && c.col === k.n && keep(c));
-        html += `<td><div class="cell">${cs.map((c) => tile(c, { mode, deva, rom })).join('')}</div></td>`;
+        html += `<td><div class="cell">${cs.map((c) => tile(c, { mode, rom })).join('')}</div></td>`;
       }
       html += '</tr>';
     }
@@ -68,7 +66,7 @@ function gridHTML({ rows, mode = 'class', showAdded = false, showObsolete = fals
   for (const rid of extra) {
     const r = rowInfo(rid);
     const cs = CONSONANTS.filter((c) => c.row === rid && keep(c));
-    html += `<div class="extra-row"><div class="extra-h">${r.sv}</div><div class="extra-tiles">${cs.map((c) => tile(c, { mode, deva, rom })).join('')}</div></div>`;
+    html += `<div class="extra-row"><div class="extra-h">${r.sv}</div><div class="extra-tiles">${cs.map((c) => tile(c, { mode, rom })).join('')}</div></div>`;
   }
   return html;
 }
@@ -103,7 +101,7 @@ function openSheet(ch) {
         <dt>Plats</dt><dd>${pos}</dd>
         <dt>Början</dt><dd><b>${c.init}</b></dd>
         <dt>Slut</dt><dd><b>${finalLabel(c.fin)}</b>${c.fin ? '' : ' <span class="muted">(används inte som slutljud)</span>'}</dd>
-        <dt>Sanskrit</dt><dd>${c.skt ? `<span class="deva big">${c.skt}</span> ${c.sktRom}` : c.kind === 'added' ? 'Thailändskt tillägg' : 'Föråldrad variant'}</dd>
+        ${c.kind !== 'base' ? `<dt>Typ</dt><dd>${c.kind === 'added' ? 'Thailändskt tillägg' : 'Föråldrad variant'}</dd>` : ''}
       </dl>
       ${c.note ? `<p class="note">${c.note}</p>` : ''}
     </div>`;
@@ -145,16 +143,13 @@ function viewLesson(id) {
     switch (s.type) {
       case 'text': return `<div class="prose">${s.html}</div>`;
       case 'tip': return `<div class="tip">💡 ${s.html}</div>`;
-      case 'grid': return gridHTML({ rows: s.rows || ROWS.map((r) => r.id), mode: s.mode, showAdded: s.showAdded, deva: true, rom: true });
+      case 'grid': return gridHTML({ rows: s.rows || ROWS.map((r) => r.id), mode: s.mode, showAdded: s.showAdded, rom: true });
       case 'cards': return `<div class="cards">${s.letters.map((ch) => {
         const c = byChar[ch];
         return `<button class="lcard" data-ch="${ch}"><span class="lcard-ch cls-${c.cls}">${ch}</span>
           <span class="lcard-info"><b>${c.init}</b> <span class="th">${c.name}</span><br><span class="muted">${c.nameRom} · ${c.nameSv}</span></span>
           ${pill(c.cls)}</button>`;
       }).join('')}</div>`;
-      case 'skt-vowels': return `<div class="vowel-grid">${SKT_VOWELS.map((v) => `
-        <button class="vcard" data-say-text="${v.thai}"><span class="deva">${v.skt}</span><span class="th vth">${v.thai}</span><span class="muted">${v.sktRom}</span></button>`).join('')}</div>
-        <ul class="notes">${SKT_VOWELS.filter((v) => v.note).map((v) => `<li><span class="th">${v.thai}</span> – ${v.note}</li>`).join('')}</ul>`;
       case 'vowel-pairs': return vowelPairsHTML();
       case 'tone-table': return toneTableHTML();
       default: return '';
@@ -237,17 +232,16 @@ function viewMap() {
     <h1>Skriftkartan</h1>
     <p class="muted">Tryck på en bokstav för att höra den och se detaljer.</p>
     <div class="toggles">
-      <label><input type="checkbox" id="tDeva" ${s.deva ? 'checked' : ''}> Sanskrit</label>
       <label><input type="checkbox" id="tRom" ${s.rom ? 'checked' : ''}> Ljud</label>
       <label><input type="checkbox" id="tAdded" ${showAdded ? 'checked' : ''}> Tillägg</label>
       <label><input type="checkbox" id="tObs" ${showObs ? 'checked' : ''}> Föråldrade</label>
       <label><input type="checkbox" id="tFinal" ${s.finalMode ? 'checked' : ''}> Slutljud</label>
     </div>
     <div class="legend">${pill('M')} ${pill('H')} ${pill('L')}</div>
-    ${gridHTML({ rows: [...ROWS, ...EXTRA_ROWS].map((r) => r.id), mode: s.finalMode ? 'final' : 'class', showAdded, showObsolete: showObs, deva: s.deva, rom: s.rom })}
+    ${gridHTML({ rows: [...ROWS, ...EXTRA_ROWS].map((r) => r.id), mode: s.finalMode ? 'final' : 'class', showAdded, showObsolete: showObs, rom: s.rom })}
     <div class="tip">💡 Kolumn 1 = mellan, kolumn 2 = hög, kolumn 3–5 = låg. Halvvokalerna är låga, väsljuden höga.</div>`;
   const bind = (id, key) => $view.querySelector(id).addEventListener('change', (e) => { store.setSetting(key, e.target.checked); viewMap(); });
-  bind('#tDeva', 'deva'); bind('#tRom', 'rom'); bind('#tAdded', 'added'); bind('#tObs', 'obsolete'); bind('#tFinal', 'finalMode');
+  bind('#tRom', 'rom'); bind('#tAdded', 'added'); bind('#tObs', 'obsolete'); bind('#tFinal', 'finalMode');
   bindTiles($view);
 }
 
@@ -402,13 +396,13 @@ function toneQuestion() {
 const big = (t) => `<div class="q-big th">${t}</div>`;
 function explainLetter(c) {
   const r = rowInfo(c.row);
-  return `<span class="th">${c.ch}อ ${c.name}</span> · <b>${c.init}</b> · ${pill(c.cls)}<br><span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `, kolumn ${c.col}` : ''}${c.skt ? ` · sanskrit <span class="deva">${c.skt}</span> ${c.sktRom}` : ''}</span>`;
+  return `<span class="th">${c.ch}อ ${c.name}</span> · <b>${c.init}</b> · ${pill(c.cls)}<br><span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `, kolumn ${c.col}` : ''}</span>`;
 }
 function explainClass(c) {
   let why;
   if (c.row === 'semi') why = 'Halvvokal → låg';
   else if (c.row === 'sib') why = c.ch === 'อ' ? 'Vokalbärare → mellan' : c.ch === 'ฮ' ? 'Tillägg, partner till ห → låg' : 'Väsljud → hög';
-  else if (c.kind === 'added') why = c.col === 1 ? 'Tillägg i kolumn 1 → mellan' : `Tillägg, ärver klass från ${CONSONANTS.find((x) => x.row === c.row && x.col === c.col && x.kind === 'skt')?.ch}`;
+  else if (c.kind === 'added') why = c.col === 1 ? 'Tillägg i kolumn 1 → mellan' : `Tillägg, ärver klass från ${CONSONANTS.find((x) => x.row === c.row && x.col === c.col && x.kind === 'base')?.ch}`;
   else why = `Kolumn ${c.col} → ${CLASS_INFO[COLS[c.col - 1].cls].short.toLowerCase()}`;
   return `${pill(c.cls)} ${why}<br><span class="th">${c.ch}อ ${c.name}</span> · ${c.init}`;
 }

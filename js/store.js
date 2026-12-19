@@ -1,7 +1,7 @@
 // Framsteg sparas lokalt på telefonen (localStorage).
 const KEY = 'thai-skrift-v1';
 
-const defaults = () => ({ done: {}, cards: {}, settings: { deva: true, rom: true } });
+const defaults = () => ({ done: {}, cards: {}, settings: { rom: true } });
 
 let state = load();
 

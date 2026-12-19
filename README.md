@@ -1,6 +1,6 @@
 # Thai-skrift – den indiska kartan
 
-En mobilapp (PWA) för att lära sig thai-skriften med den indiska (sanskrit) skriftkartan som nyckel,
+En mobilapp (PWA) för att lära sig thai-skriften med den indiska skriftkartan som nyckel,
 inspirerad av Stuart Jay Rajs metod: lär dig **var** en bokstav sitter i kartan,
 så följer uttal, **konsonantklass**, **slutljud** och **ton** av sig själv.
 
@@ -8,7 +8,7 @@ så följer uttal, **konsonantklass**, **slutljud** och **ton** av sig själv.
 
 - **Lära** – 12 lektioner: idén, de fem raderna (velar → labial), kolumnerna = klasserna,
   thailändska tillägg, halvvokaler & väsljud, slutljud, vokalpar och toner.
-- **Kartan** – hela konsonantkartan med sanskrit (devanagari), klassfärger och slutljud. Tryck för att lyssna.
+- **Kartan** – hela konsonantkartan med klassfärger och slutljud. Tryck för att lyssna.
 - **Öva** – ljud, lyssna, klass, placera i kartan, slutljud, vokaler och toner. Repetition med Leitner-lådor.
 - **Toner** – räkna ut tonen steg för steg och träna på stavelser.
 
