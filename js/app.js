@@ -343,7 +343,9 @@ function viewTones() {
 }
 
 // ---------- Quiz ----------
-const ALL_FINALS = ['k', 't', 'p', 'ng', 'n', 'm', 'i', 'o', ''];
+const ALL_FINALS = ['k', 't', 'p', 'ng', 'n', 'm', 'i', 'o'];
+// Typstavelse för varje slutljud: กา + representativ slutkonsonant
+const FINAL_SYL = { k: 'กาก', t: 'กาด', p: 'กาบ', ng: 'กาง', n: 'กาน', m: 'กาม', i: 'กาย', o: 'กาว' };
 
 function makeQuestion(mode, ch, letters) {
   const c = byChar[ch];
@@ -371,7 +373,13 @@ function makeQuestion(mode, ch, letters) {
     }
     case 'final': {
       const opts = shuffle([c.fin, ...others(ALL_FINALS, c.fin)]);
-      return { id: ch, mode, prompt: big(ch), q: 'Hur låter den som slutkonsonant?', opts: opts.map((o) => ({ v: o, label: finalLabel(o) })), answer: c.fin, explain: explainFinal(c), after: () => sayLetter(ch) };
+      return {
+        id: ch, mode, prompt: big(ch), q: 'Hur låter den i slutet av en stavelse? Lyssna och välj.',
+        opts: opts.map((o, n) => ({ v: o, label: `<span class="opt-n">${n + 1}</span><span class="opt-spk">🔊</span>`, reveal: `<span class="opt-n">${n + 1}</span><span class="th opt-ch">${FINAL_SYL[o]}</span>`, play: () => say(FINAL_SYL[o]), audio: true })),
+        answer: c.fin,
+        explain: explainFinal(c, opts.indexOf(c.fin) + 1),
+        after: () => say(FINAL_SYL[c.fin]),
+      };
     }
     case 'listen': {
       let cand = shuffle(letters.filter((x) => x !== ch)).slice(0, 3);
@@ -418,9 +426,12 @@ function explainClass(c) {
   else why = `Kolumn ${c.col} → ${CLASS_INFO[COLS[c.col - 1].cls].short.toLowerCase()}`;
   return `${pill(c.cls)} ${why}<br><span class="th">${c.ch}อ ${c.name}</span>`;
 }
-function explainFinal(c) {
+function explainFinal(c, n) {
   const r = rowInfo(c.row);
-  return `<b>${finalLabel(c.fin)}</b> – ${r.sv}-raden${r.final ? ` ger ${r.final}` : ''}${c.col === 5 ? ' (nasal)' : ''}`;
+  const syl = FINAL_SYL[c.fin];
+  const same = syl.slice(-1);
+  return `<span class="th">${c.ch}</span> i slutet låter som <span class="th">${same}</span>${same === c.ch ? '' : ` – <span class="th">กา${c.ch}</span> uttalas som <span class="th">${syl}</span>`}.<br>
+    <span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `-raden, kolumn ${c.col}` : ''} · Rätt svar: nummer ${n}. Tryck på knapparna för att höra ljuden igen.</span>`;
 }
 
 function mapPickerHTML() {
