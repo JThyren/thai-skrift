@@ -343,7 +343,6 @@ function viewTones() {
 }
 
 // ---------- Quiz ----------
-const ALL_INITS = uniq(CONSONANTS.filter((c) => c.kind !== 'obsolete').map((c) => c.init));
 const ALL_FINALS = ['k', 't', 'p', 'ng', 'n', 'm', 'i', 'o', ''];
 
 function makeQuestion(mode, ch, letters) {
@@ -351,8 +350,21 @@ function makeQuestion(mode, ch, letters) {
   const others = (pool, correct, n = 3) => shuffle(pool.filter((x) => x !== correct)).slice(0, n);
   switch (mode) {
     case 'sound': {
-      const opts = shuffle([c.init, ...others(ALL_INITS, c.init)]);
-      return { id: ch, mode, prompt: big(ch), q: 'Vilket ljud har bokstaven i början?', opts: opts.map((o) => ({ v: o, label: o })), answer: c.init, explain: explainLetter(c), after: () => sayLetter(ch) };
+      // Fyra ljud från olika konsonanter (olika begynnelseljud) – ett är rätt
+      const used = new Set([c.init]);
+      const distract = [];
+      for (const x of shuffle(CONSONANTS.filter((x) => x.kind !== 'obsolete'))) {
+        if (distract.length === 3) break;
+        if (!used.has(x.init)) { used.add(x.init); distract.push(x.ch); }
+      }
+      const opts = shuffle([ch, ...distract]);
+      return {
+        id: ch, mode, prompt: big(ch), q: 'Vilket ljud hör till bokstaven? Lyssna och välj.',
+        opts: opts.map((o, n) => ({ v: o, label: `<span class="opt-n">${n + 1}</span><span class="opt-spk">🔊</span>`, reveal: `<span class="opt-n">${n + 1}</span><span class="th opt-ch">${o}</span>`, play: () => say(o + 'อ'), audio: true })),
+        answer: ch,
+        explain: `<span class="th">${c.ch}อ ${c.name}</span> · ${pill(c.cls)}<br><span class="muted">Rätt svar: nummer ${opts.indexOf(ch) + 1}. Tryck på knapparna för att höra ljuden igen.</span>`,
+        after: () => say(ch + 'อ'),
+      };
     }
     case 'class': {
       return { id: ch, mode, prompt: big(ch), q: 'Vilken klass?', opts: ['M', 'H', 'L'].map((k) => ({ v: k, label: CLASS_INFO[k].short, cls: k })), answer: c.cls, explain: explainClass(c), after: () => sayLetter(ch) };
@@ -396,7 +408,7 @@ function toneQuestion() {
 const big = (t) => `<div class="q-big th">${t}</div>`;
 function explainLetter(c) {
   const r = rowInfo(c.row);
-  return `<span class="th">${c.ch}อ ${c.name}</span> · <b>${c.init}</b> · ${pill(c.cls)}<br><span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `, kolumn ${c.col}` : ''}</span>`;
+  return `<span class="th">${c.ch}อ ${c.name}</span> · ${pill(c.cls)}<br><span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `, kolumn ${c.col}` : ''}</span>`;
 }
 function explainClass(c) {
   let why;
@@ -404,7 +416,7 @@ function explainClass(c) {
   else if (c.row === 'sib') why = c.ch === 'อ' ? 'Vokalbärare → mellan' : c.ch === 'ฮ' ? 'Tillägg, partner till ห → låg' : 'Väsljud → hög';
   else if (c.kind === 'added') why = c.col === 1 ? 'Tillägg i kolumn 1 → mellan' : `Tillägg, ärver klass från ${CONSONANTS.find((x) => x.row === c.row && x.col === c.col && x.kind === 'base')?.ch}`;
   else why = `Kolumn ${c.col} → ${CLASS_INFO[COLS[c.col - 1].cls].short.toLowerCase()}`;
-  return `${pill(c.cls)} ${why}<br><span class="th">${c.ch}อ ${c.name}</span> · ${c.init}`;
+  return `${pill(c.cls)} ${why}<br><span class="th">${c.ch}อ ${c.name}</span>`;
 }
 function explainFinal(c) {
   const r = rowInfo(c.row);
@@ -453,32 +465,48 @@ function startQuiz({ title, modes, letters = [], vowels = false, count = 10, onF
       <div class="quiz">
         <div class="q-prompt">${q.prompt}</div>
         <p class="q-text">${q.q}</p>
-        ${q.map ? mapPickerHTML() : `<div class="opts ${q.opts.length === 5 ? 'five' : ''}">${q.opts.map((o) => `<button class="opt ${o.cls ? 'cls-' + o.cls : ''} ${o.th ? 'th big' : ''}" data-a="${o.v}">${o.label}</button>`).join('')}</div>`}
+        ${q.map ? mapPickerHTML() : `<div class="opts ${q.opts.length === 5 ? 'five' : ''}">${q.opts.map((o, n) => `<button class="opt ${o.cls ? 'cls-' + o.cls : ''} ${o.th ? 'th big' : ''} ${o.audio ? 'audio' : ''}" data-a="${o.v}" data-n="${n}">${o.label}</button>`).join('')}</div>`}
         <div class="feedback" id="fb"></div>
+        <button class="btn primary wide" id="check" disabled>Rätta</button>
       </div>`;
     q.before?.();
     $view.querySelector('#replay')?.addEventListener('click', () => q.before());
-    $view.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => answer(b)));
+    let selected = null;
+    const $check = $view.querySelector('#check');
+    $view.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
+      const o = q.opts?.[b.dataset.n];
+      o?.play?.();
+      if ($view.querySelector('.answered')) return;
+      $view.querySelectorAll('[data-a]').forEach((x) => x.classList.toggle('sel', x === b));
+      selected = b;
+      $check.disabled = false;
+    }));
+    $check.addEventListener('click', () => {
+      if (!$view.querySelector('.answered')) { if (selected) answer(selected); }
+      else { i++; i < order.length ? render() : finish(); }
+    });
   };
 
   const answer = (b) => {
     const q = order[i];
-    if ($view.querySelector('.answered')) return;
     const ok = b.dataset.a === q.answer;
     if (ok) right++;
     if (q.id) store.record(q.id, ok);
     $view.querySelector('.quiz').classList.add('answered');
     $view.querySelectorAll('[data-a]').forEach((x) => {
+      x.classList.remove('sel');
       if (x.dataset.a === q.answer) x.classList.add('right');
       else if (x === b) x.classList.add('wrong');
-      x.disabled = true;
+      const o = q.opts?.[x.dataset.n];
+      if (o?.reveal) x.innerHTML = o.reveal;
+      if (!o?.play) x.disabled = true;
     });
     const fb = $view.querySelector('#fb');
-    fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'Rätt!' : 'Inte riktigt'}</b><div>${q.explain}</div></div>
-      <button class="btn primary wide" id="next">${i + 1 < order.length ? 'Nästa' : 'Resultat'}</button>`;
+    fb.innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'Rätt!' : 'Inte riktigt'}</b><div>${q.explain}</div></div>`;
+    const $check = $view.querySelector('#check');
+    $check.textContent = i + 1 < order.length ? 'Nästa' : 'Resultat';
     q.after?.();
-    fb.querySelector('#next').addEventListener('click', () => { i++; i < order.length ? render() : finish(); });
-    fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $check.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
   const finish = () => {
