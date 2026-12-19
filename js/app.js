@@ -3,7 +3,7 @@ import {
   VOWEL_PAIRS, VOWEL_SPECIAL, VOWELS_FLAT, spokenName, rowInfo,
 } from './data.js';
 import { store } from './store.js';
-import { speak, hasSpeech } from './speech.js';
+import { speak, hasSpeech, thaiVoices, voiceLabel, currentVoice, setVoice, onVoicesChanged } from './speech.js';
 import { computeTone, randomSyllable, TONES, TONE_ORDER, MARKS, toneSvg } from './tones.js';
 
 const $view = document.getElementById('view');
@@ -284,7 +284,9 @@ function viewPractice() {
       <button class="mode" data-mode="${k}"><span class="mode-i">${m.icon}</span><span><b>${m.t}</b><br><span class="muted">${m.d}</span></span></button>`).join('')}
       <button class="mode mix" data-mode="mix"><span class="mode-i">✦</span><span><b>Blandat</b><br><span class="muted">Ljud, klass, karta & slutljud</span></span></button>
     </div>
+    <div class="voice-card" id="voiceCard"></div>
     <button class="btn ghost small" id="reset">Nollställ framsteg</button>`;
+  renderVoiceCard();
   $view.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => { store.setSetting('scope', b.dataset.scope); viewPractice(); }));
   $view.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     const m = b.dataset.mode;
@@ -301,6 +303,25 @@ function viewPractice() {
     if (confirm('Vill du nollställa alla framsteg?')) { store.reset(); viewPractice(); }
   });
 }
+
+function renderVoiceCard() {
+  const el = document.getElementById('voiceCard');
+  if (!el) return;
+  const voices = thaiVoices();
+  const cur = currentVoice();
+  el.innerHTML = `
+    <h3>Röst för uppläsning</h3>
+    ${voices.length ? `
+      <div class="voice-row">
+        <select id="voiceSel">${voices.map((v) => `<option value="${v.voiceURI}" ${cur && cur.voiceURI === v.voiceURI ? 'selected' : ''}>${voiceLabel(v)}</option>`).join('')}</select>
+        <button class="btn small" id="voiceTest">🔊 Testa</button>
+      </div>
+      <p class="muted small">Appen hittar ${voices.length} thailändsk${voices.length === 1 ? '' : 'a'} röst${voices.length === 1 ? '' : 'er'}. Har du laddat ner en ny röst och den inte syns här: stäng appen helt och öppna den igen.</p>`
+    : '<p class="muted small">Ingen thailändsk röst hittades. Ladda ner en under Inställningar → Hjälpmedel → Uppläsning och tal → Röster → Thai, och starta sedan om appen.</p>'}`;
+  el.querySelector('#voiceSel')?.addEventListener('change', (e) => { setVoice(e.target.value); say('กอ ไก่ ขอ ไข่'); });
+  el.querySelector('#voiceTest')?.addEventListener('click', () => say('กอ ไก่ ขอ ไข่ คอ ควาย'));
+}
+onVoicesChanged(renderVoiceCard);
 
 function viewTones() {
   const st = { cls: 'M', live: true, long: true, mark: '' };
