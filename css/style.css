@@ -256,6 +256,7 @@ h3 { font-size: 1.05rem; margin: 1.2em 0 .3em; }
 .opt.wrong, .pick.wrong { border-color: var(--no); background: color-mix(in srgb, var(--no) 15%, var(--card)); }
 .opt:disabled, .pick:disabled { cursor: default; color: var(--ink); }
 .picker { text-align: left; }
+.picker thead th { text-align: center; }
 .pick {
   appearance: none; width: 100%; height: 42px; border: 2px solid var(--line); background: var(--card); color: var(--muted);
   border-radius: 9px; font: inherit; cursor: pointer;

@@ -43,6 +43,8 @@ function tile(c, { mode = 'class', rom = true } = {}) {
     <span class="tile-ch">${c.ch}</span>${sub}${r}</button>`;
 }
 
+const COL_SHORT = ['oasp.', 'asp.', 'tonande', 'ton. asp.', 'nasal'];
+
 function gridHTML({ rows, mode = 'class', showAdded = false, showObsolete = false, rom = true }) {
   const keep = (c) => c.kind === 'base' || (showAdded && c.kind === 'added') || (showObsolete && c.kind === 'obsolete');
   const main = rows.filter((r) => ROWS.some((x) => x.id === r));
@@ -50,7 +52,7 @@ function gridHTML({ rows, mode = 'class', showAdded = false, showObsolete = fals
   let html = '';
   if (main.length) {
     html += `<div class="grid-wrap"><table class="grid"><thead><tr><th></th>${COLS.map(
-      (k) => `<th><div class="col-n">${k.n}</div>${mode !== 'plain' ? `<div class="col-cls ${k.cls}">${CLASS_INFO[k.cls].short}</div>` : `<div class="col-desc">${['oasp.', 'asp.', 'tonande', 'ton. asp.', 'nasal'][k.n - 1]}</div>`}</th>`
+      (k) => `<th><div class="col-n">${k.n}</div>${mode !== 'plain' ? `<div class="col-cls ${k.cls}">${CLASS_INFO[k.cls].short}</div>` : `<div class="col-desc">${COL_SHORT[k.n - 1]}</div>`}</th>`
     ).join('')}</tr></thead><tbody>`;
     for (const rid of main) {
       const r = rowInfo(rid);
@@ -435,9 +437,11 @@ function explainFinal(c, n) {
 }
 
 function mapPickerHTML() {
-  let html = '<table class="grid picker"><tbody>';
+  let html = `<table class="grid picker"><thead><tr><th></th>${COLS.map(
+    (k) => `<th><div class="col-n">${k.n}</div><div class="col-desc">${COL_SHORT[k.n - 1]}</div></th>`
+  ).join('')}</tr></thead><tbody>`;
   for (const r of ROWS) {
-    html += `<tr><th class="row-h">${r.sv}</th>${COLS.map((k) => `<td><button class="pick" data-a="${r.id}:${k.n}">${k.n}</button></td>`).join('')}</tr>`;
+    html += `<tr><th class="row-h">${r.sv}</th>${COLS.map((k) => `<td><button class="pick" data-a="${r.id}:${k.n}" aria-label="${r.sv} kolumn ${k.n}"></button></td>`).join('')}</tr>`;
   }
   html += '</tbody></table>';
   for (const r of EXTRA_ROWS) {
