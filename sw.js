@@ -1,6 +1,6 @@
 // Service worker: gör appen tillgänglig offline.
 // Nätverket först (så att nya versioner syns direkt), cache som reserv.
-const CACHE = 'thai-skrift-v1';
+const CACHE = 'thai-skrift-v2';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/app.js', './js/data.js', './js/store.js', './js/speech.js', './js/tones.js',

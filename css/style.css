@@ -15,7 +15,7 @@
   --ok: #15803d;
   --no: #b91c1c;
   --radius: 14px;
-  --thai: 'Noto Sans Thai Looped', 'Thonburi', 'Leelawadee UI', 'Noto Sans Thai', sans-serif;
+  --thai: 'Thonburi', 'Noto Sans Thai Looped', 'Leelawadee UI', 'Noto Sans Thai', sans-serif;
   --deva: 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Nirmala UI', sans-serif;
   color-scheme: light dark;
 }
@@ -27,11 +27,14 @@
     --ok: #4ade80; --no: #f87171;
   }
 }
+/* Apples inbyggda Thonburi för alla thailändska tecken, även i löptext */
+@font-face { font-family: 'AppThai'; src: local('Thonburi'); unicode-range: U+0E00-0E7F; font-weight: 400; }
+@font-face { font-family: 'AppThai'; src: local('Thonburi-Bold'), local('Thonburi Bold'); unicode-range: U+0E00-0E7F; font-weight: 600 800; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--ink);
-  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, var(--thai), sans-serif;
+  font: 16px/1.5 'AppThai', system-ui, -apple-system, 'Segoe UI', Roboto, var(--thai), sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 .th, .tile-ch, .lcard-ch, .sheet-ch, .q-big, .hero-th, .vth { font-family: var(--thai); }
@@ -86,7 +89,7 @@ h3 { font-size: 1.05rem; margin: 1.2em 0 .3em; }
 }
 .lesson.done .lesson-n { background: var(--M); color: #fff; border-color: var(--M); }
 .lesson-t { flex: 1; display: flex; flex-direction: column; }
-.lesson-t .muted { font-size: .88rem; font-family: system-ui, var(--thai); }
+.lesson-t .muted { font-size: .88rem; }
 .chev { color: var(--muted); font-size: 1.4rem; }
 
 .back { display: inline-block; text-decoration: none; color: var(--accent); font-weight: 600; padding: 4px 0; }
