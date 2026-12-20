@@ -4,7 +4,7 @@ import {
 } from './data.js';
 import { store } from './store.js';
 import { speak, hasSpeech, thaiVoices, voiceLabel, currentVoice, setVoice, onVoicesChanged } from './speech.js';
-import { computeTone, randomSyllable, TONES, TONE_ORDER, MARKS, toneSvg } from './tones.js';
+import { computeTone, randomSyllable, TONES, TONE_ORDER, MARKS, toneSvg, addTone } from './tones.js';
 
 const $view = document.getElementById('view');
 const $sheet = document.getElementById('sheet');
@@ -255,6 +255,7 @@ const MODES = {
   final: { t: 'Slutljud', d: 'Hur låter den i slutet?', icon: '-k' },
   vowel: { t: 'Vokaler', d: 'Läs vokalen', icon: 'อา' },
   tone: { t: 'Toner', d: 'Räkna ut tonen', icon: '〰' },
+  syllable: { t: 'Stavelser', d: 'Hör stavelsen – välj stavningen', icon: 'กา' },
 };
 
 function unlockedLetters() {
@@ -363,6 +364,86 @@ function viewTones() {
   }));
   upd();
   $view.querySelector('#toneQuiz').addEventListener('click', () => startQuiz({ title: 'Toner', modes: ['tone'], count: 12, backHref: '#/tones' }));
+}
+
+// ---------- Ljuda: konsonant + vokal ----------
+const SYL_CONS = CONSONANTS.filter((c) => c.kind !== 'obsolete');
+const LIVE_SPECIAL = ['อำ', 'ไอ', 'ใอ', 'เอา'];
+const sylText = (c, v) => v.v.replace('อ', c.ch); // första อ är platshållaren
+function sylInfo(c, v) {
+  const long = v.len === 'lång';
+  const live = long || LIVE_SPECIAL.includes(v.v);
+  const { tone, why } = computeTone(c.cls, live, long, '');
+  const rom = addTone((c.init === 'ʔ' ? '' : c.init) + v.r, tone);
+  return { text: sylText(c, v), tone, why, rom, live, long };
+}
+
+const sylState = { c: 'ก', v: 1, mode: 'explore' };
+
+function viewSyllables() {
+  const c = byChar[sylState.c];
+  const v = VOWELS_FLAT[sylState.v];
+  const info = sylInfo(c, v);
+  const pairs = VOWELS_FLAT.filter((x) => !VOWEL_SPECIAL.some((s) => s.v === x.v));
+  const specials = VOWELS_FLAT.filter((x) => VOWEL_SPECIAL.some((s) => s.v === x.v));
+  const vbtn = (x) => {
+    const idx = VOWELS_FLAT.indexOf(x);
+    return `<button class="vchip ${idx === sylState.v ? 'on' : ''} ${x.len === 'lång' ? 'long' : ''}" data-v="${idx}"><span class="th">${sylText(c, x)}</span></button>`;
+  };
+  $view.innerHTML = `
+    <h1>Ljuda</h1>
+    <p class="muted">Sätt ihop en konsonant och en vokal och hör hur de låter tillsammans.</p>
+    <div class="syl-card">
+      <button class="syl-big th" id="sylPlay">${info.text}</button>
+      <div class="syl-meta">${toneSvg(info.tone, 34)} <b>${TONES[info.tone].sv}</b> <span class="muted">· ${info.rom}</span></div>
+      <div class="muted small">${c.ch} ${({ M: 'mellanklass', H: 'högklass', L: 'lågklass' })[c.cls]} + ${info.long ? 'lång' : 'kort'} vokal ${v.v} → ${info.live ? 'levande' : 'död'} stavelse → ${TONES[info.tone].sv.toLowerCase()}</div>
+      <div class="syl-actions">
+        <button class="btn small" id="sylSay">🔊 Lyssna</button>
+        <button class="btn small" id="sylRand">🎲 Slumpa</button>
+        <button class="btn small primary" id="sylQuiz">Öva</button>
+      </div>
+    </div>
+    <h3>Konsonant</h3>
+    <div class="cchips">${SYL_CONS.map((x) => `<button class="cchip th cls-${x.cls} ${x.ch === sylState.c ? 'on' : ''}" data-c="${x.ch}">${x.ch}</button>`).join('')}</div>
+    <h3>Vokal <span class="muted small">(kort · lång)</span></h3>
+    <div class="vchips">${pairs.map(vbtn).join('')}</div>
+    <div class="vchips specials">${specials.map(vbtn).join('')}</div>
+    <div class="tip">💡 Byt konsonant och lyssna på hur tonen ändras med klassen. Låg- och mellanklass ger mellanton med lång vokal, högklass ger stigande ton.</div>`;
+  const play = () => say(info.text);
+  $view.querySelector('#sylPlay').addEventListener('click', play);
+  $view.querySelector('#sylSay').addEventListener('click', play);
+  $view.querySelector('#sylRand').addEventListener('click', () => {
+    sylState.c = SYL_CONS[Math.floor(Math.random() * SYL_CONS.length)].ch;
+    sylState.v = Math.floor(Math.random() * VOWELS_FLAT.length);
+    rerenderSyl();
+  });
+  $view.querySelector('#sylQuiz').addEventListener('click', () => startQuiz({ title: 'Stavelser', modes: ['syllable'], count: 12, backHref: '#/syllables' }));
+  $view.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { sylState.c = b.dataset.c; rerenderSyl(); }));
+  $view.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { sylState.v = +b.dataset.v; rerenderSyl(); }));
+}
+function rerenderSyl() {
+  const y = window.scrollY;
+  viewSyllables();
+  window.scrollTo(0, y);
+  say(sylInfo(byChar[sylState.c], VOWELS_FLAT[sylState.v]).text);
+}
+
+function syllableQuestion() {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const c = pick(SYL_CONS);
+  const v = pick(VOWELS_FLAT);
+  const info = sylInfo(c, v);
+  const opts = new Set([info.text]);
+  // två med samma konsonant men annan vokal, en med samma vokal men annan konsonant
+  for (const x of shuffle(VOWELS_FLAT)) { if (opts.size >= 3) break; opts.add(sylText(c, x)); }
+  for (const x of shuffle(SYL_CONS)) { if (opts.size >= 4) break; if (x.init !== c.init) opts.add(sylText(x, v)); }
+  const list = shuffle([...opts]);
+  return {
+    id: null, mode: 'syllable', prompt: `<button class="play-big" id="replay">🔊</button>`, q: 'Vilken stavelse hörde du?',
+    opts: list.map((t) => ({ v: t, label: t, th: true })), answer: info.text,
+    explain: `<span class="th">${info.text}</span> = <span class="th">${c.ch}</span> + <span class="th">${v.v}</span> · ${TONES[info.tone].sv.toLowerCase()}<br><span class="muted">Tryck på 🔊 för att höra den igen.</span>`,
+    before: () => say(info.text),
+  };
 }
 
 // ---------- Quiz ----------
@@ -482,6 +563,7 @@ function startQuiz({ title, modes, letters = [], vowels = false, count = 10, onF
     const m = modes[i % modes.length];
     if (m === 'tone') qs.push(toneQuestion());
     else if (m === 'vowel') qs.push(vowelQuestion());
+    else if (m === 'syllable') qs.push(syllableQuestion());
     else {
       let ch = pickLetters[i];
       // final-läget: bara bokstäver som kan stå sist
@@ -575,6 +657,7 @@ function route() {
   else if (page === 'map') viewMap();
   else if (page === 'practice') viewPractice();
   else if (page === 'tones') viewTones();
+  else if (page === 'syllables') viewSyllables();
   else viewLearn();
   window.scrollTo(0, 0);
 }

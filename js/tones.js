@@ -83,7 +83,7 @@ const INITIALS = CONSONANTS.filter(
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-function addTone(rom, tone) {
+export function addTone(rom, tone) {
   const m = TONES[tone].mark;
   if (!m) return rom;
   const i = rom.search(/[aeiouɛɔəʉ]/);
