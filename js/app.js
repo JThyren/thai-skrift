@@ -305,7 +305,7 @@ function viewPractice() {
   });
 }
 
-const VERSION = 12; // samma nummer som CACHE i sw.js
+const VERSION = 13; // samma nummer som CACHE i sw.js
 function renderVoiceCard() {
   const el = document.getElementById('voiceCard');
   if (!el) return;
@@ -480,9 +480,7 @@ function makeQuestion(mode, ch, letters) {
       };
     }
     case 'class': {
-      const listen = [[spokenName(c), 'Namn'], [ch + 'า', ch + 'า'], [ch + 'ะ', ch + 'ะ']]
-        .map(([t, label]) => `<button class="btn small" data-hear="${t}">🔊 <span class="th">${label}</span></button>`).join('');
-      return { id: ch, mode, prompt: `<div>${big(ch)}<div class="q-listen">${listen}</div></div>`, q: 'Vilken klass? Lyssna på tonen med lång (า) och kort (ะ) vokal.', opts: ['M', 'H', 'L'].map((k) => ({ v: k, label: CLASS_INFO[k].short, cls: k })), answer: c.cls, explain: explainClass(c) + classTones(c), after: () => sayLetter(ch) };
+      return { id: ch, mode, prompt: bigWithListen(c), q: 'Vilken klass? Lyssna på tonen med lång (า) och kort (ะ) vokal.', opts: ['M', 'H', 'L'].map((k) => ({ v: k, label: CLASS_INFO[k].short, cls: k })), answer: c.cls, explain: explainClass(c) + classTones(c), after: () => sayLetter(ch) };
     }
     case 'final': {
       const opts = shuffle([c.fin, ...others(ALL_FINALS, c.fin)]);
@@ -501,7 +499,7 @@ function makeQuestion(mode, ch, letters) {
       return { id: ch, mode, prompt: `<button class="play-big" id="replay">🔊</button>`, q: 'Vilken bokstav hörde du?', opts: opts.map((o) => ({ v: o, label: o, th: true })), answer: ch, explain: explainLetter(c), before: () => sayLetter(ch) };
     }
     case 'map': {
-      return { id: ch, mode, prompt: big(ch), q: 'Var sitter den på kartan? Tryck på rätt ruta.', map: true, answer: `${c.row}:${c.col}`, explain: explainLetter(c), after: () => sayLetter(ch) };
+      return { id: ch, mode, prompt: bigWithListen(c), q: 'Var sitter den på kartan? Tryck på rätt ruta.', map: true, answer: `${c.row}:${c.col}`, explain: explainLetter(c), after: () => sayLetter(ch) };
     }
     default: return null;
   }
@@ -527,6 +525,12 @@ function toneQuestion() {
   };
 }
 
+// Bokstaven med lyssnarknappar: namnet, lång vokal och kort vokal
+function bigWithListen(c) {
+  const btns = [[spokenName(c), 'Namn'], [c.ch + 'า', c.ch + 'า'], [c.ch + 'ะ', c.ch + 'ะ']]
+    .map(([t, label]) => `<button class="btn small" data-hear="${t}">🔊 <span class="th">${label}</span></button>`).join('');
+  return `<div>${big(c.ch)}<div class="q-listen">${btns}</div></div>`;
+}
 const big = (t) => `<div class="q-big th">${t}</div>`;
 function explainLetter(c) {
   const r = rowInfo(c.row);
