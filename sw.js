@@ -1,6 +1,6 @@
 // Service worker: gör appen tillgänglig offline.
 // Nätverket först (så att nya versioner syns direkt), cache som reserv.
-const CACHE = 'thai-skrift-v11';
+const CACHE = 'thai-skrift-v12';
 const AUDIO = 'thai-skrift-ljud-v1'; // byt namn om ljudfilerna görs om
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',

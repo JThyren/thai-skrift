@@ -333,3 +333,7 @@ h3 { font-size: 1.05rem; margin: 1.2em 0 .3em; }
 .vchip.long { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .vchip.long.on { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .tabbar a { font-size: .7rem; }
+
+/* Lyssnarknappar i klassfrågan */
+.q-listen { display: flex; justify-content: center; gap: 8px; margin: 22px 0 6px; }
+.q-listen .th { font-size: 1.15rem; line-height: 1.2; }

@@ -305,7 +305,7 @@ function viewPractice() {
   });
 }
 
-const VERSION = 11; // samma nummer som CACHE i sw.js
+const VERSION = 12; // samma nummer som CACHE i sw.js
 function renderVoiceCard() {
   const el = document.getElementById('voiceCard');
   if (!el) return;
@@ -480,7 +480,9 @@ function makeQuestion(mode, ch, letters) {
       };
     }
     case 'class': {
-      return { id: ch, mode, prompt: big(ch), q: 'Vilken klass?', opts: ['M', 'H', 'L'].map((k) => ({ v: k, label: CLASS_INFO[k].short, cls: k })), answer: c.cls, explain: explainClass(c), after: () => sayLetter(ch) };
+      const listen = [[spokenName(c), 'Namn'], [ch + 'า', ch + 'า'], [ch + 'ะ', ch + 'ะ']]
+        .map(([t, label]) => `<button class="btn small" data-hear="${t}">🔊 <span class="th">${label}</span></button>`).join('');
+      return { id: ch, mode, prompt: `<div>${big(ch)}<div class="q-listen">${listen}</div></div>`, q: 'Vilken klass? Lyssna på tonen med lång (า) och kort (ะ) vokal.', opts: ['M', 'H', 'L'].map((k) => ({ v: k, label: CLASS_INFO[k].short, cls: k })), answer: c.cls, explain: explainClass(c) + classTones(c), after: () => sayLetter(ch) };
     }
     case 'final': {
       const opts = shuffle([c.fin, ...others(ALL_FINALS, c.fin)]);
@@ -529,6 +531,11 @@ const big = (t) => `<div class="q-big th">${t}</div>`;
 function explainLetter(c) {
   const r = rowInfo(c.row);
   return `<span class="th">${c.ch}อ ${c.name}</span> · ${pill(c.cls)}<br><span class="muted">${r.sv}${ROWS.some((x) => x.id === c.row) ? `, kolumn ${c.col}` : ''}</span>`;
+}
+// Klassen hörs på tonerna i lång och kort öppen stavelse
+function classTones(c) {
+  const t = (long) => TONES[computeTone(c.cls, long, long, '').tone].sv.toLowerCase();
+  return `<br><span class="muted">Så hörs det: <span class="th">${c.ch}า</span> ${t(true)}, <span class="th">${c.ch}ะ</span> ${t(false)}</span>`;
 }
 function explainClass(c) {
   let why;
@@ -596,6 +603,7 @@ function startQuiz({ title, modes, letters = [], vowels = false, count = 10, onF
       </div>`;
     q.before?.();
     $view.querySelector('#replay')?.addEventListener('click', () => q.before());
+    $view.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => say(b.dataset.hear)));
     let selected = null;
     const $check = $view.querySelector('#check');
     $view.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
