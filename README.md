@@ -12,7 +12,9 @@ så följer uttal, **konsonantklass**, **slutljud** och **ton** av sig själv.
 - **Öva** – ljud, lyssna, klass, placera i kartan, slutljud, vokaler och toner. Repetition med Leitner-lådor.
 - **Toner** – räkna ut tonen steg för steg och träna på stavelser.
 
-Uppläsningen använder telefonens inbyggda thailändska röst (text-till-tal).
+Uppläsningen använder appens egen datorgenererade röst: `audio/`, skapad med `tools/make-voice.py`
+(MakHamTTS Paradee från PyThaiTTS, Apache 2.0) där varje enskild stavelse får rätt tonkurva.
+Telefonens thailändska röst går att välja under Öva.
 Framstegen sparas lokalt på telefonen.
 
 ## Installera på telefonen

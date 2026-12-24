@@ -3,7 +3,7 @@ import {
   VOWEL_PAIRS, VOWEL_SPECIAL, VOWELS_FLAT, spokenName, rowInfo,
 } from './data.js';
 import { store } from './store.js';
-import { speak, hasSpeech, thaiVoices, voiceLabel, currentVoice, setVoice, onVoicesChanged } from './speech.js';
+import { speak, hasAudio, thaiVoices, voiceLabel, selectedVoice, setVoice, onVoicesChanged, APP_VOICE } from './speech.js';
 import { computeTone, randomSyllable, TONES, TONE_ORDER, MARKS, toneSvg, addTone } from './tones.js';
 
 const $view = document.getElementById('view');
@@ -293,7 +293,7 @@ function viewPractice() {
     const m = b.dataset.mode;
     startQuiz({
       title: m === 'mix' ? 'Blandat' : MODES[m].t,
-      modes: m === 'mix' ? ['sound', 'class', 'map', 'final', ...(hasSpeech() ? ['listen'] : [])] : [m],
+      modes: m === 'mix' ? ['sound', 'class', 'map', 'final', 'listen'] : [m],
       letters: pool,
       vowels: m === 'vowel',
       count: 15,
@@ -308,19 +308,18 @@ function viewPractice() {
 function renderVoiceCard() {
   const el = document.getElementById('voiceCard');
   if (!el) return;
-  const voices = thaiVoices();
-  const cur = currentVoice();
+  const cur = selectedVoice();
+  const opts = [[APP_VOICE, 'Appens röst (rekommenderas)'], ...thaiVoices().map((v) => [v.voiceURI, `Telefonen: ${voiceLabel(v)}`])];
   el.innerHTML = `
     <h3>Röst för uppläsning</h3>
-    ${voices.length ? `
-      <div class="voice-row">
-        <select id="voiceSel">${voices.map((v) => `<option value="${v.voiceURI}" ${cur && cur.voiceURI === v.voiceURI ? 'selected' : ''}>${voiceLabel(v)}</option>`).join('')}</select>
-        <button class="btn small" id="voiceTest">🔊 Testa</button>
-      </div>
-      <p class="muted small">Appen hittar ${voices.length} thailändsk${voices.length === 1 ? '' : 'a'} röst${voices.length === 1 ? '' : 'er'}. Har du laddat ner en ny röst och den inte syns här: stäng appen helt och öppna den igen.</p>`
-    : '<p class="muted small">Ingen thailändsk röst hittades. Ladda ner en under Inställningar → Hjälpmedel → Uppläsning och tal → Röster → Thai, och starta sedan om appen.</p>'}`;
-  el.querySelector('#voiceSel')?.addEventListener('change', (e) => { setVoice(e.target.value); say('กอ ไก่ ขอ ไข่'); });
-  el.querySelector('#voiceTest')?.addEventListener('click', () => say('กอ ไก่ ขอ ไข่ คอ ควาย'));
+    <div class="voice-row">
+      <select id="voiceSel">${opts.map(([id, t]) => `<option value="${id}" ${id === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <button class="btn small" id="voiceTest">🔊 Testa</button>
+    </div>
+    <p class="muted small">Appens röst är datorgenererad, med tonen inställd stavelse för stavelse.</p>`;
+  const test = () => sayLetter('ข');
+  el.querySelector('#voiceSel').addEventListener('change', (e) => { setVoice(e.target.value); test(); });
+  el.querySelector('#voiceTest').addEventListener('click', test);
 }
 onVoicesChanged(renderVoiceCard);
 
@@ -507,7 +506,8 @@ function vowelQuestion() {
 }
 
 function toneQuestion() {
-  const s = randomSyllable();
+  let s = randomSyllable();
+  for (let i = 0; i < 400 && !hasAudio(s.text); i++) s = randomSyllable(); // helst en som appens röst kan
   return {
     id: null, mode: 'tone', prompt: big(s.text), q: 'Vilken ton har stavelsen?',
     opts: TONE_ORDER.map((t) => ({ v: t, label: `${toneSvg(t, 28)} ${TONES[t].sv}`, html: true })),
@@ -554,7 +554,6 @@ function mapPickerHTML() {
 }
 
 function startQuiz({ title, modes, letters = [], vowels = false, count = 10, onFinish, backHref = '#/learn', nextHref }) {
-  modes = modes.filter((m) => m !== 'listen' || hasSpeech());
   const letterModes = modes.filter((m) => ['sound', 'class', 'final', 'listen', 'map'].includes(m));
   const pickLetters = [];
   while (letterModes.length && letters.length && pickLetters.length < count) pickLetters.push(...store.weightedPick(letters, Math.min(count - pickLetters.length, letters.length)));

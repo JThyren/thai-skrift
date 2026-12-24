@@ -1,8 +1,18 @@
-// Uppläsning med telefonens inbyggda thailändska röst (Web Speech API).
-const VOICE_KEY = 'thai-skrift-voice';
-let thaiVoice = null;
+// Uppläsning. Standard är appens egen röst (audio/, skapad med tools/make-voice.py),
+// där varje stavelse har rätt ton. Telefonens röst (Web Speech API) är reserv och valbar.
+const VOICE_KEY = 'thai-skrift-rost';
+export const APP_VOICE = 'app';
+const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+const player = new Audio();
+player.preload = 'auto';
+let files = null; // text → ljudfil
 let warned = false;
 const listeners = new Set();
+
+const ready = fetch('./audio/index.json')
+  .then((r) => (r.ok ? r.json() : {}))
+  .catch(() => ({}))
+  .then((x) => { files = x; });
 
 const isThai = (v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('th');
 
@@ -15,53 +25,53 @@ function quality(v) {
 }
 
 export function thaiVoices() {
-  if (!hasSpeech()) return [];
-  return speechSynthesis.getVoices().filter(isThai).sort((a, b) => quality(b) - quality(a));
+  return synth ? synth.getVoices().filter(isThai).sort((a, b) => quality(b) - quality(a)) : [];
 }
 
 export function voiceLabel(v) {
-  const q = quality(v);
-  const tag = q === 3 ? ' (premium)' : q === 2 ? ' (förbättrad)' : '';
+  const tag = ['', '', ' (förbättrad)', ' (premium)'][quality(v)];
   return /enhanced|premium|förbättrad/i.test(v.name) ? v.name : v.name + tag;
 }
 
-function loadVoice() {
-  const voices = thaiVoices();
-  const saved = localStorage.getItem(VOICE_KEY);
-  thaiVoice = voices.find((v) => v.voiceURI === saved) || voices[0] || null;
-  listeners.forEach((fn) => fn());
-}
-
-if ('speechSynthesis' in window) {
-  loadVoice();
-  speechSynthesis.addEventListener?.('voiceschanged', loadVoice);
-}
-
+synth?.addEventListener?.('voiceschanged', () => listeners.forEach((fn) => fn()));
 export function onVoicesChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-export function currentVoice() { return thaiVoice; }
-export function setVoice(uri) {
-  localStorage.setItem(VOICE_KEY, uri);
-  loadVoice();
-}
 
-export function hasSpeech() {
-  return 'speechSynthesis' in window;
+export function selectedVoice() {
+  const saved = localStorage.getItem(VOICE_KEY);
+  return thaiVoices().some((v) => v.voiceURI === saved) ? saved : APP_VOICE;
 }
+export function setVoice(id) { localStorage.setItem(VOICE_KEY, id); }
+export const hasAudio = (text) => !!files?.[text];
 
-export function speak(text, { rate = 0.75, onMissing } = {}) {
-  if (!hasSpeech()) {
-    onMissing?.('Din webbläsare saknar talsyntes.');
-    return;
-  }
-  if (!thaiVoice) loadVoice();
-  speechSynthesis.cancel();
+function speakWithPhone(text, rate, onMissing) {
+  if (!synth) { onMissing?.('Ljudet kunde inte spelas upp.'); return; }
+  const voices = thaiVoices();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'th-TH';
-  if (thaiVoice) u.voice = thaiVoice;
+  const voice = voices.find((v) => v.voiceURI === selectedVoice()) || voices[0];
+  if (voice) u.voice = voice;
   u.rate = rate;
-  speechSynthesis.speak(u);
-  if (!thaiVoice && !warned) {
+  synth.speak(u);
+  if (!voice && !warned) {
     warned = true;
-    onMissing?.('Ingen thailändsk röst hittades. Installera thai under telefonens inställningar för text-till-tal.');
+    onMissing?.('Ljudet kunde inte spelas upp. Kontrollera internetanslutningen.');
   }
+}
+
+let turn = 0;
+export function speak(text, { rate = 0.75, onMissing } = {}) {
+  const mine = ++turn;
+  synth?.cancel();
+  player.pause();
+  if (selectedVoice() !== APP_VOICE) { speakWithPhone(text, rate, onMissing); return; }
+  const play = () => {
+    if (mine !== turn) return;
+    if (!hasAudio(text)) { speakWithPhone(text, rate, onMissing); return; }
+    player.src = `./audio/${files[text]}.mp3`;
+    player.play().catch((e) => {
+      // AbortError = ett nytt ljud startade, NotAllowedError = iOS kräver ett tryck först
+      if (mine === turn && !['AbortError', 'NotAllowedError'].includes(e.name)) speakWithPhone(text, rate, onMissing);
+    });
+  };
+  if (files) play(); else ready.then(play);
 }
