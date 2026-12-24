@@ -1,6 +1,6 @@
 // Service worker: gör appen tillgänglig offline.
 // Nätverket först (så att nya versioner syns direkt), cache som reserv.
-const CACHE = 'thai-skrift-v10';
+const CACHE = 'thai-skrift-v11';
 const AUDIO = 'thai-skrift-ljud-v1'; // byt namn om ljudfilerna görs om
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
@@ -10,7 +10,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -29,7 +29,8 @@ self.addEventListener('fetch', (e) => {
   const cacheable = url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!cacheable) return;
   e.respondWith(
-    fetch(req)
+    // no-cache: fråga alltid servern, annars kan webbläsaren ge en gammal version i 10 minuter
+    (url.origin === location.origin ? fetch(req.url, { cache: 'no-cache' }) : fetch(req))
       .then((res) => {
         if (res.ok || res.type === 'opaque') {
           const copy = res.clone();

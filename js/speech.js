@@ -51,12 +51,20 @@ function speakWithPhone(text, rate, onMissing) {
   const voice = voices.find((v) => v.voiceURI === selectedVoice()) || voices[0];
   if (voice) u.voice = voice;
   u.rate = rate;
+  u.onstart = () => played(`telefonens röst${voice ? ` (${voice.name})` : ''}`);
   synth.speak(u);
   if (!voice && !warned) {
     warned = true;
     onMissing?.('Ljudet kunde inte spelas upp. Kontrollera internetanslutningen.');
   }
 }
+
+// Vilken röst som senast hördes, visas under Öva
+export let lastPlayed = '';
+let onPlayed = null;
+export function setOnPlayed(fn) { onPlayed = fn; }
+function played(name) { lastPlayed = name; onPlayed?.(); }
+player.addEventListener('playing', () => played('appens röst'));
 
 let turn = 0;
 export function speak(text, { rate = 0.75, onMissing } = {}) {

@@ -3,7 +3,7 @@ import {
   VOWEL_PAIRS, VOWEL_SPECIAL, VOWELS_FLAT, spokenName, rowInfo,
 } from './data.js';
 import { store } from './store.js';
-import { speak, hasAudio, thaiVoices, voiceLabel, selectedVoice, setVoice, onVoicesChanged, APP_VOICE } from './speech.js';
+import { speak, hasAudio, thaiVoices, voiceLabel, selectedVoice, setVoice, onVoicesChanged, APP_VOICE, lastPlayed, setOnPlayed } from './speech.js';
 import { computeTone, randomSyllable, TONES, TONE_ORDER, MARKS, toneSvg, addTone } from './tones.js';
 
 const $view = document.getElementById('view');
@@ -305,6 +305,7 @@ function viewPractice() {
   });
 }
 
+const VERSION = 11; // samma nummer som CACHE i sw.js
 function renderVoiceCard() {
   const el = document.getElementById('voiceCard');
   if (!el) return;
@@ -316,7 +317,14 @@ function renderVoiceCard() {
       <select id="voiceSel">${opts.map(([id, t]) => `<option value="${id}" ${id === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <button class="btn small" id="voiceTest">🔊 Testa</button>
     </div>
-    <p class="muted small">Appens röst är datorgenererad, med tonen inställd stavelse för stavelse.</p>`;
+    <p class="muted small">Appens röst är datorgenererad, med tonen inställd stavelse för stavelse.</p>
+    <p class="small" id="voiceInfo"></p>`;
+  const info = () => {
+    const p = document.getElementById('voiceInfo');
+    if (p) p.textContent = `Version ${VERSION}${lastPlayed ? ` · Spelade: ${lastPlayed}` : ''}`;
+  };
+  info();
+  setOnPlayed(info);
   const test = () => sayLetter('ข');
   el.querySelector('#voiceSel').addEventListener('change', (e) => { setVoice(e.target.value); test(); });
   el.querySelector('#voiceTest').addEventListener('click', test);
@@ -664,5 +672,10 @@ window.addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Ny version hämtad precis vid start: ladda om en gång så att den används direkt
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updating && performance.now() < 10000 && !document.querySelector('.quiz')) location.reload();
+  });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
